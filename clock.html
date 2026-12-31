@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>夜光時鐘</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
+#wrap{position:relative;width:1024px;height:748px;margin:0 auto;background:#000}
+canvas{display:block;width:1024px;height:748px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="clock" width="2048" height="1496"></canvas></div>
+<script>
+(function(){
+  "use strict";
+  var canvas=document.getElementById("clock");
+  var ctx=canvas.getContext("2d");
+  var CX=1024,CY=748,R=650;
+
+  function hand(angle,length,width,color,glow,tail){
+    var x=CX+Math.sin(angle)*length;
+    var y=CY-Math.cos(angle)*length;
+    var tx=CX-Math.sin(angle)*(tail||0);
+    var ty=CY+Math.cos(angle)*(tail||0);
+    ctx.save();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.lineCap="round";
+    ctx.shadowColor=color;
+    ctx.shadowBlur=glow;
+    ctx.beginPath();
+    ctx.moveTo(tx,ty);
+    ctx.lineTo(x,y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(){
+    var now=new Date();
+    var ms=now.getMilliseconds();
+    var sec=now.getSeconds()+ms/1000;
+    var min=now.getMinutes()+sec/60;
+    var hour=(now.getHours()%12)+min/60;
+    var i,angle,x1,y1,x2,y2,nx,ny;
+
+    ctx.clearRect(0,0,2048,1496);
+    ctx.fillStyle="#000";
+    ctx.fillRect(0,0,2048,1496);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX,CY,R,0,Math.PI*2);
+    ctx.fillStyle="#020604";
+    ctx.fill();
+    ctx.lineWidth=5;
+    ctx.strokeStyle="rgba(120,255,190,0.30)";
+    ctx.shadowColor="rgba(90,255,175,0.75)";
+    ctx.shadowBlur=28;
+    ctx.stroke();
+    ctx.restore();
+
+    for(i=0;i<60;i++){
+      angle=i*Math.PI/30;
+      var major=i%5===0;
+      var inner=R-(major?72:38);
+      x1=CX+Math.sin(angle)*inner;
+      y1=CY-Math.cos(angle)*inner;
+      x2=CX+Math.sin(angle)*(R-24);
+      y2=CY-Math.cos(angle)*(R-24);
+      ctx.save();
+      ctx.strokeStyle=major?"rgba(190,255,220,0.95)":"rgba(120,255,190,0.38)";
+      ctx.lineWidth=major?13:5;
+      ctx.lineCap="round";
+      ctx.shadowColor="rgba(90,255,175,0.9)";
+      ctx.shadowBlur=major?24:10;
+      ctx.beginPath();
+      ctx.moveTo(x1,y1);
+      ctx.lineTo(x2,y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle="rgba(205,255,228,0.92)";
+    ctx.font="300 104px -apple-system, Helvetica Neue, Arial, sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.shadowColor="rgba(90,255,175,0.95)";
+    ctx.shadowBlur=30;
+    for(i=1;i<=12;i++){
+      angle=i*Math.PI/6;
+      nx=CX+Math.sin(angle)*(R-150);
+      ny=CY-Math.cos(angle)*(R-150);
+      ctx.fillText(""+i,nx,ny+4);
+    }
+    ctx.restore();
+
+    hand(hour*Math.PI/6,R*0.48,34,"rgba(205,255,228,0.96)",34,70);
+    hand(min*Math.PI/30,R*0.72,22,"rgba(160,255,205,0.96)",30,82);
+    hand(sec*Math.PI/30,R*0.80,7,"rgba(255,190,110,0.95)",24,150);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX,CY,27,0,Math.PI*2);
+    ctx.fillStyle="#dfffec";
+    ctx.shadowColor="rgba(120,255,190,1)";
+    ctx.shadowBlur=32;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  draw();
+  setInterval(draw,50);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){draw();}},false);
+}());
+</script>
+</body>
+</html>

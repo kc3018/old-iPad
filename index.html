@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>香港時鐘天氣</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#f4f1e8;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif}
+#canvas{position:relative;width:1024px;height:748px;margin:0 auto;overflow:hidden;background:#101820}
+#clockPanel{position:absolute;left:44px;top:34px;width:590px}
+#time{font-size:142px;line-height:1;font-weight:200;letter-spacing:-5px}
+#seconds{font-size:42px;font-weight:300;color:#9fb3c8;letter-spacing:0}
+#date{margin-top:16px;font-size:34px;font-weight:300;color:#d8e2ec}
+#place{margin-top:8px;font-size:21px;color:#8fa6ba}
+#weatherPanel{position:absolute;right:44px;top:34px;width:292px;height:282px;padding:26px 28px;background:#1a2733;border-radius:24px;box-sizing:border-box}
+#condition{font-size:29px;line-height:1.25;min-height:72px}
+#temp{margin-top:4px;font-size:82px;line-height:1;font-weight:200}
+#tempUnit{font-size:34px;color:#9fb3c8}
+.detail{margin-top:14px;font-size:21px;line-height:1.35;color:#d8e2ec}
+.detail span{color:#8fa6ba}
+.panel{position:absolute;top:382px;height:252px;padding:24px 26px;background:#16222d;border-radius:22px;box-sizing:border-box}
+.panel h2{margin:0 0 18px;font-size:25px;font-weight:500;color:#a9bfd2}
+.row{margin-top:12px;font-size:27px;line-height:1.3}
+.row span{display:inline-block;width:92px;color:#8fa6ba;font-size:22px}
+#sunPanel{left:44px;width:270px}
+#moonPanel{left:334px;width:270px}
+#tidePanel{right:44px;width:356px}
+#tideNow{font-size:25px;line-height:1.35;color:#f4f1e8}
+#tideList{margin-top:12px;font-size:23px;line-height:1.55;color:#d8e2ec}
+.high{color:#ffd27d;font-weight:600}
+#warning{position:absolute;left:44px;right:44px;bottom:48px;padding:14px 20px;border-radius:16px;background:#5a3b12;color:#ffe1a8;font-size:22px;line-height:1.35;display:none;z-index:3}
+#updated{position:absolute;left:44px;bottom:18px;font-size:18px;color:#71879a}
+#source{position:absolute;right:44px;bottom:18px;font-size:17px;color:#5f7386}
+#dim{position:absolute;left:0;top:0;width:1024px;height:748px;background:#000;opacity:0;pointer-events:none;z-index:4}
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div id="clockPanel">
+    <div id="time">--:--<span id="seconds"> --</span></div>
+    <div id="date">載入中</div>
+    <div id="place">香港</div>
+  </div>
+  <div id="weatherPanel">
+    <div id="condition">正在取得天氣…</div>
+    <div id="temp">--<span id="tempUnit">°C</span></div>
+    <div class="detail"><span>相對濕度</span>　<b id="humidity">--</b></div>
+    <div class="detail"><span>最高雨量</span>　<b id="rainfall">--</b></div>
+  </div>
+
+  <div class="panel" id="sunPanel">
+    <h2>太陽</h2>
+    <div class="row"><span>日出</span><b id="sunrise">--:--</b></div>
+    <div class="row"><span>日中天</span><b id="sunTransit">--:--</b></div>
+    <div class="row"><span>日落</span><b id="sunset">--:--</b></div>
+  </div>
+  <div class="panel" id="moonPanel">
+    <h2>月亮</h2>
+    <div class="row"><span>月出</span><b id="moonrise">--:--</b></div>
+    <div class="row"><span>月中天</span><b id="moonTransit">--:--</b></div>
+    <div class="row"><span>月落</span><b id="moonset">--:--</b></div>
+  </div>
+  <div class="panel" id="tidePanel">
+    <h2>尖鼻咀潮汐</h2>
+    <div id="tideNow">正在取得潮汐…</div>
+    <div id="tideList"></div>
+  </div>
+
+  <div id="warning"></div>
+  <div id="updated">天氣尚未更新</div>
+  <div id="source">資料來源：香港天文台</div>
+  <div id="dim"></div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var WEEKDAYS=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+  var CONDITIONS={
+    50:"天晴",51:"間中有陽光",52:"短暫時間有陽光",53:"間中有陽光，幾陣驟雨",
+    54:"短暫時間有陽光，有驟雨",60:"多雲",61:"密雲",62:"微雨",63:"有雨",
+    64:"大雨",65:"雷暴",70:"天色良好",71:"天色良好",72:"天色良好",73:"天色良好",
+    74:"天色良好",75:"天色良好",76:"大致多雲",77:"大致天晴",80:"大風",81:"乾燥",
+    82:"潮濕",83:"有霧",84:"薄霧",85:"有煙霞",90:"天氣酷熱",91:"天氣溫暖",
+    92:"天氣清涼",93:"天氣寒冷"
+  };
+  var lastSuccessAt=0;
+  var weatherLoaded=false;
+  var currentDayKey="";
+  var tideEvents=[];
+  var hourlyTides=null;
+
+  function pad(n){return n<10?"0"+n:""+n;}
+  function el(id){return document.getElementById(id);}
+  function dayKey(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+
+  function updateClock(){
+    var now=new Date();
+    var hour=now.getHours();
+    el("time").innerHTML=pad(hour)+":"+pad(now.getMinutes())+"<span id=\"seconds\"> "+pad(now.getSeconds())+"</span>";
+    el("date").innerHTML=now.getFullYear()+"年"+(now.getMonth()+1)+"月"+now.getDate()+"日　"+WEEKDAYS[now.getDay()];
+    el("dim").style.opacity=(hour>=23||hour<6)?"0.45":"0";
+    if(lastSuccessAt){
+      var age=Math.floor((now.getTime()-lastSuccessAt)/60000);
+      el("updated").innerHTML=age<1?"天氣剛更新":"天氣資料約 "+age+" 分鐘前更新";
+    }
+    if(currentDayKey&&currentDayKey!==dayKey(now)){loadDaily();}
+    renderTideNow(now);
+  }
+
+  function fetchJson(url,success,failure){
+    var xhr=new XMLHttpRequest();
+    var finished=false;
+    xhr.open("GET",url,true);
+    xhr.timeout=12000;
+    xhr.onreadystatechange=function(){
+      if(xhr.readyState!==4||finished){return;}
+      finished=true;
+      if(xhr.status>=200&&xhr.status<300){
+        try{success(JSON.parse(xhr.responseText));}
+        catch(e){failure();}
+      }else{failure();}
+    };
+    xhr.onerror=function(){if(!finished){finished=true;failure();}};
+    xhr.ontimeout=function(){if(!finished){finished=true;failure();}};
+    try{xhr.send();}
+    catch(e){failure();}
+  }
+
+  function findReading(list,place){
+    var i;
+    if(!list){return null;}
+    for(i=0;i<list.length;i++){
+      if(list[i].place===place){return list[i];}
+    }
+    return list.length?list[0]:null;
+  }
+
+  function maxRainfall(list){
+    var i,max=null;
+    if(!list){return null;}
+    for(i=0;i<list.length;i++){
+      if(typeof list[i].max==="number"&&(max===null||list[i].max>max)){max=list[i].max;}
+    }
+    return max;
+  }
+
+  function showWeather(data){
+    var temp=findReading(data.temperature&&data.temperature.data,"香港天文台");
+    var humidity=findReading(data.humidity&&data.humidity.data,"香港天文台");
+    var rain=maxRainfall(data.rainfall&&data.rainfall.data);
+    var icon=data.icon&&data.icon.length?data.icon[0]:null;
+    var warnings=data.warningMessage||[];
+    el("condition").innerHTML=CONDITIONS[icon]||"香港天氣";
+    el("temp").innerHTML=(temp?temp.value:"--")+"<span id=\"tempUnit\">°C</span>";
+    el("humidity").innerHTML=humidity?humidity.value+"%":"--";
+    el("rainfall").innerHTML=rain===null?"--":rain+" 毫米";
+    if(warnings.length){
+      el("warning").innerHTML=warnings.join("；");
+      el("warning").style.display="block";
+    }else{
+      el("warning").style.display="none";
+    }
+    lastSuccessAt=new Date().getTime();
+    weatherLoaded=true;
+    updateClock();
+  }
+
+  function weatherFailed(){
+    if(!weatherLoaded){
+      el("condition").innerHTML="暫時未能取得天氣";
+      el("updated").innerHTML="會在 10 分鐘後自動再試";
+    }
+  }
+
+  function loadWeather(){
+    fetchJson("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc",showWeather,weatherFailed);
+  }
+
+  function firstRow(data){
+    return data&&data.data&&data.data.length?data.data[0]:null;
+  }
+  function cleanTime(value){
+    if(value===null||value===undefined||value===""||value==="--"){return "—";}
+    return ""+value;
+  }
+
+  function showSun(data){
+    var row=firstRow(data);
+    if(!row){return;}
+    el("sunrise").innerHTML=cleanTime(row[3]);
+    el("sunTransit").innerHTML=cleanTime(row[4]);
+    el("sunset").innerHTML=cleanTime(row[5]);
+  }
+  function showMoon(data){
+    var row=firstRow(data);
+    if(!row){return;}
+    el("moonrise").innerHTML=cleanTime(row[3]);
+    el("moonTransit").innerHTML=cleanTime(row[4]);
+    el("moonset").innerHTML=cleanTime(row[5]);
+  }
+  function astroFailed(){}
+
+  function formatTideTime(value){
+    var s=""+value;
+    while(s.length<4){s="0"+s;}
+    return s.substring(0,2)+":"+s.substring(2,4);
+  }
+  function tideMinutes(value){
+    var s=""+value;
+    while(s.length<4){s="0"+s;}
+    return parseInt(s.substring(0,2),10)*60+parseInt(s.substring(2,4),10);
+  }
+
+  function showTides(data){
+    var row=firstRow(data);
+    var i,html="",event,isHigh,prev,next;
+    tideEvents=[];
+    if(!row){el("tideNow").innerHTML="暫時未能取得潮汐";return;}
+    for(i=2;i+1<row.length;i+=2){
+      if(row[i]===""||row[i]===null||row[i+1]===""||row[i+1]===null){continue;}
+      tideEvents.push({time:row[i],height:parseFloat(row[i+1]),minutes:tideMinutes(row[i])});
+    }
+    for(i=0;i<tideEvents.length;i++){
+      event=tideEvents[i];
+      prev=i>0?tideEvents[i-1].height:null;
+      next=i+1<tideEvents.length?tideEvents[i+1].height:null;
+      if(prev===null){isHigh=next!==null&&event.height>next;}
+      else if(next===null){isHigh=event.height>prev;}
+      else{isHigh=event.height>prev&&event.height>next;}
+      event.isHigh=isHigh;
+      html+=(isHigh?"<span class=\"high\">高潮</span>":"低潮")+" "+formatTideTime(event.time)+"　"+event.height.toFixed(2)+" 米<br>";
+    }
+    el("tideList").innerHTML=html||"今日沒有潮汐資料";
+    renderTideNow(new Date());
+  }
+
+  function showHourlyTides(data){
+    var row=firstRow(data);
+    if(row){hourlyTides=row;}
+    renderTideNow(new Date());
+  }
+
+  function renderTideNow(now){
+    var i,next=null,minutes,heightText="",hour,fraction,h1,h2,height,trend;
+    if(!tideEvents.length&&!hourlyTides){return;}
+    minutes=now.getHours()*60+now.getMinutes();
+    for(i=0;i<tideEvents.length;i++){
+      if(tideEvents[i].minutes>=minutes){next=tideEvents[i];break;}
+    }
+    if(hourlyTides){
+      hour=now.getHours();
+      fraction=now.getMinutes()/60;
+      h1=parseFloat(hourlyTides[2+hour]);
+      h2=hour<23?parseFloat(hourlyTides[3+hour]):h1;
+      if(!isNaN(h1)&&!isNaN(h2)){
+        height=h1+(h2-h1)*fraction;
+        trend=h2>h1+0.005?"漲潮中":(h2<h1-0.005?"退潮中":"接近平潮");
+        heightText="現時約 "+height.toFixed(2)+" 米，"+trend;
+        if(height>=1.8){heightText="<span class=\"high\">"+heightText+"</span>";}
+      }
+    }
+    if(next){
+      el("tideNow").innerHTML=(heightText?heightText+"<br>":"")+"下一個"+(next.isHigh?"高潮":"低潮")+" "+formatTideTime(next.time)+"，"+next.height.toFixed(2)+" 米";
+    }else{
+      el("tideNow").innerHTML=heightText||"今日潮汐時段已完結";
+    }
+  }
+
+  function tideFailed(){
+    if(!tideEvents.length){el("tideNow").innerHTML="暫時未能取得潮汐";}
+  }
+
+  function loadDaily(){
+    var now=new Date();
+    var y=now.getFullYear(),m=now.getMonth()+1,d=now.getDate();
+    var base="https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?";
+    currentDayKey=dayKey(now);
+    fetchJson(base+"dataType=SRS&year="+y+"&month="+m+"&day="+d+"&rformat=json",showSun,astroFailed);
+    fetchJson(base+"dataType=MRS&year="+y+"&month="+m+"&day="+d+"&rformat=json",showMoon,astroFailed);
+    fetchJson(base+"dataType=HLT&station=TBT&year="+y+"&month="+m+"&day="+d+"&rformat=json",showTides,tideFailed);
+    fetchJson(base+"dataType=HHOT&station=TBT&year="+y+"&month="+m+"&day="+d+"&rformat=json",showHourlyTides,astroFailed);
+  }
+
+  updateClock();
+  loadWeather();
+  loadDaily();
+  setInterval(updateClock,1000);
+  setInterval(loadWeather,600000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden){updateClock();loadWeather();loadDaily();}
+  },false);
+}());
+</script>
+</body>
+</html>
