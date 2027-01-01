@@ -124,7 +124,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     activeBackground=activeBackground?0:1;
     layer=el(activeBackground?"bgA":"bgB");
     other=el(activeBackground?"bgB":"bgA");
-    layer.style.backgroundImage="-webkit-radial-gradient(78% 8%, circle, "+palette[2]+" 0%, rgba(0,0,0,0) 48%), -webkit-linear-gradient(top, "+palette[0]+" 0%, "+palette[1]+" 100%)";
+    layer.style.backgroundImage="-webkit-linear-gradient(315deg, "+palette[0]+" 0%, "+palette[1]+" 72%, "+palette[0]+" 100%)";
     layer.style.opacity="1";
     other.style.opacity="0";
   }
