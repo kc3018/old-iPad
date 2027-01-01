@@ -12,13 +12,15 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 .bgLayer{position:absolute;left:0;top:0;width:1024px;height:748px;opacity:0;-webkit-transition:opacity 2.5s ease;transition:opacity 2.5s ease;z-index:0}
 #clockPanel,#weatherPanel,.panel,#updated,#source{z-index:1}
 #time,#date,#place{text-shadow:0 2px 18px rgba(0,0,0,.35)}
-#clockPanel{position:absolute;left:44px;top:34px;width:590px}
-#time{font-size:142px;line-height:1;font-weight:200;letter-spacing:-5px}
-#seconds{font-size:42px;font-weight:300;color:#9fb3c8;letter-spacing:0}
-#date{margin-top:16px;font-size:34px;font-weight:300;color:#d8e2ec}
+#clockPanel{position:absolute;left:34px;top:22px;width:620px}
+#time{font-size:172px;line-height:.98;font-weight:200;letter-spacing:-7px;white-space:nowrap}
+#seconds{font-size:50px;font-weight:300;color:#9fb3c8;letter-spacing:0}
+#date{margin-top:14px;font-size:36px;font-weight:300;color:#d8e2ec}
 #place{margin-top:8px;font-size:21px;color:#8fa6ba}
 #weatherPanel{position:absolute;right:44px;top:34px;width:292px;height:282px;padding:26px 28px;background:rgba(10,24,38,.58);border:1px solid rgba(255,255,255,.14);border-radius:24px;box-sizing:border-box}
-#condition{font-size:29px;line-height:1.25;min-height:72px}
+#condition{font-size:30px;line-height:1.25;min-height:72px}
+.weatherIcon{font-size:42px;vertical-align:-6px;margin-right:8px}
+.panelIcon{font-size:34px;vertical-align:-5px;margin-right:8px}
 #temp{margin-top:4px;font-size:82px;line-height:1;font-weight:200}
 #tempUnit{font-size:34px;color:#9fb3c8}
 .detail{margin-top:14px;font-size:21px;line-height:1.35;color:#d8e2ec}
@@ -56,19 +58,19 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   </div>
 
   <div class="panel" id="sunPanel">
-    <h2>太陽</h2>
+    <h2><span class="panelIcon">☀️</span>太陽</h2>
     <div class="row"><span>日出</span><b id="sunrise">--:--</b></div>
     <div class="row"><span>日中天</span><b id="sunTransit">--:--</b></div>
     <div class="row"><span>日落</span><b id="sunset">--:--</b></div>
   </div>
   <div class="panel" id="moonPanel">
-    <h2>月亮</h2>
+    <h2><span class="panelIcon">🌙</span>月亮</h2>
     <div class="row"><span>月出</span><b id="moonrise">--:--</b></div>
     <div class="row"><span>月中天</span><b id="moonTransit">--:--</b></div>
     <div class="row"><span>月落</span><b id="moonset">--:--</b></div>
   </div>
   <div class="panel" id="tidePanel">
-    <h2>尖鼻咀潮汐</h2>
+    <h2><span class="panelIcon">🌊</span>尖鼻咀潮汐</h2>
     <div id="tideNow">正在取得潮汐…</div>
     <div id="tideList"></div>
   </div>
@@ -89,6 +91,11 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     74:"天色良好",75:"天色良好",76:"大致多雲",77:"大致天晴",80:"大風",81:"乾燥",
     82:"潮濕",83:"有霧",84:"薄霧",85:"有煙霞",90:"天氣酷熱",91:"天氣溫暖",
     92:"天氣清涼",93:"天氣寒冷"
+  };
+  var CONDITION_ICONS={
+    50:"☀️",51:"🌤️",52:"🌤️",53:"🌦️",54:"🌦️",60:"☁️",61:"☁️",62:"🌦️",63:"🌧️",
+    64:"🌧️",65:"⛈️",70:"🌙",71:"🌙",72:"🌙",73:"🌙",74:"🌙",75:"🌙",76:"☁️",77:"🌤️",
+    80:"💨",81:"☀️",82:"💧",83:"🌫️",84:"🌫️",85:"🌫️",90:"🌡️",91:"🌤️",92:"🍃",93:"❄️"
   };
   var lastSuccessAt=0;
   var weatherLoaded=false;
@@ -187,7 +194,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     var rain=maxRainfall(data.rainfall&&data.rainfall.data);
     var icon=data.icon&&data.icon.length?data.icon[0]:null;
     var warnings=data.warningMessage||[];
-    el("condition").innerHTML=CONDITIONS[icon]||"香港天氣";
+    el("condition").innerHTML="<span class=\"weatherIcon\">"+(CONDITION_ICONS[icon]||"☁️")+"</span>"+(CONDITIONS[icon]||"香港天氣");
     el("temp").innerHTML=(temp?temp.value:"--")+"<span id=\"tempUnit\">°C</span>";
     el("humidity").innerHTML=humidity?humidity.value+"%":"--";
     el("rainfall").innerHTML=rain===null?"--":rain+" 毫米";
