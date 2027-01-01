@@ -8,19 +8,22 @@
 <title>香港時鐘天氣</title>
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#f4f1e8;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif}
-#canvas{position:relative;width:1024px;height:748px;margin:0 auto;overflow:hidden;background:#101820}
+#canvas{position:relative;width:1024px;height:748px;margin:0 auto;overflow:hidden;background:#17324a}
+.bgLayer{position:absolute;left:0;top:0;width:1024px;height:748px;opacity:0;-webkit-transition:opacity 2.5s ease;transition:opacity 2.5s ease;z-index:0}
+#clockPanel,#weatherPanel,.panel,#updated,#source{z-index:1}
+#time,#date,#place{text-shadow:0 2px 18px rgba(0,0,0,.35)}
 #clockPanel{position:absolute;left:44px;top:34px;width:590px}
 #time{font-size:142px;line-height:1;font-weight:200;letter-spacing:-5px}
 #seconds{font-size:42px;font-weight:300;color:#9fb3c8;letter-spacing:0}
 #date{margin-top:16px;font-size:34px;font-weight:300;color:#d8e2ec}
 #place{margin-top:8px;font-size:21px;color:#8fa6ba}
-#weatherPanel{position:absolute;right:44px;top:34px;width:292px;height:282px;padding:26px 28px;background:#1a2733;border-radius:24px;box-sizing:border-box}
+#weatherPanel{position:absolute;right:44px;top:34px;width:292px;height:282px;padding:26px 28px;background:rgba(10,24,38,.58);border:1px solid rgba(255,255,255,.14);border-radius:24px;box-sizing:border-box}
 #condition{font-size:29px;line-height:1.25;min-height:72px}
 #temp{margin-top:4px;font-size:82px;line-height:1;font-weight:200}
 #tempUnit{font-size:34px;color:#9fb3c8}
 .detail{margin-top:14px;font-size:21px;line-height:1.35;color:#d8e2ec}
 .detail span{color:#8fa6ba}
-.panel{position:absolute;top:382px;height:252px;padding:24px 26px;background:#16222d;border-radius:22px;box-sizing:border-box}
+.panel{position:absolute;top:382px;height:252px;padding:24px 26px;background:rgba(8,22,34,.52);border:1px solid rgba(255,255,255,.12);border-radius:22px;box-sizing:border-box}
 .panel h2{margin:0 0 18px;font-size:25px;font-weight:500;color:#a9bfd2}
 .row{margin-top:12px;font-size:27px;line-height:1.3}
 .row span{display:inline-block;width:92px;color:#8fa6ba;font-size:22px}
@@ -38,6 +41,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="canvas">
+  <div class="bgLayer" id="bgA"></div>
+  <div class="bgLayer" id="bgB"></div>
   <div id="clockPanel">
     <div id="time">--:--<span id="seconds"> --</span></div>
     <div id="date">載入中</div>
@@ -90,17 +95,47 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   var currentDayKey="";
   var tideEvents=[];
   var hourlyTides=null;
+  var backgroundHour=-1;
+  var activeBackground=0;
+  var PALETTES=[
+    ["#071426","#12314f","rgba(80,140,220,.34)"],["#08182d","#16365a","rgba(90,150,230,.32)"],
+    ["#0a1c33","#1a3d63","rgba(100,160,235,.30)"],["#0d2138","#21466c","rgba(110,170,240,.30)"],
+    ["#142a45","#315276","rgba(140,180,240,.34)"],["#27375b","#6b5a78","rgba(255,170,130,.38)"],
+    ["#49688f","#c47a68","rgba(255,190,120,.52)"],["#6f9fc2","#e8a878","rgba(255,215,150,.58)"],
+    ["#79b5d6","#b8d7cf","rgba(255,240,190,.52)"],["#63a8cf","#9fd0d4","rgba(255,245,200,.50)"],
+    ["#4f9fc9","#8fc7c9","rgba(255,248,205,.48)"],["#3f94c4","#7fb8c8","rgba(255,250,210,.46)"],
+    ["#358bbd","#6faec4","rgba(255,252,215,.44)"],["#3789b5","#74a9bd","rgba(255,246,195,.46)"],
+    ["#3d83aa","#7da3b2","rgba(255,238,180,.48)"],["#477b9d","#8b9a9f","rgba(255,225,165,.50)"],
+    ["#576f92","#a98a7d","rgba(255,205,145,.54)"],["#665f86","#c47b6d","rgba(255,180,120,.58)"],
+    ["#4d4d78","#a95f68","rgba(255,155,110,.52)"],["#343963","#6d5578","rgba(220,140,170,.42)"],
+    ["#202c52","#46547c","rgba(140,160,235,.38)"],["#142341","#2d426c","rgba(110,150,230,.36)"],
+    ["#0d1c36","#21365c","rgba(95,145,225,.34)"],["#08172c","#17314f","rgba(80,140,220,.32)"]
+  ];
 
   function pad(n){return n<10?"0"+n:""+n;}
   function el(id){return document.getElementById(id);}
   function dayKey(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+
+  function updateBackground(hour){
+    var palette,layer,other;
+    if(hour===backgroundHour){return;}
+    backgroundHour=hour;
+    palette=PALETTES[hour];
+    activeBackground=activeBackground?0:1;
+    layer=el(activeBackground?"bgA":"bgB");
+    other=el(activeBackground?"bgB":"bgA");
+    layer.style.backgroundImage="-webkit-radial-gradient(78% 8%, circle, "+palette[2]+" 0%, rgba(0,0,0,0) 48%), -webkit-linear-gradient(top, "+palette[0]+" 0%, "+palette[1]+" 100%)";
+    layer.style.opacity="1";
+    other.style.opacity="0";
+  }
 
   function updateClock(){
     var now=new Date();
     var hour=now.getHours();
     el("time").innerHTML=pad(hour)+":"+pad(now.getMinutes())+"<span id=\"seconds\"> "+pad(now.getSeconds())+"</span>";
     el("date").innerHTML=now.getFullYear()+"年"+(now.getMonth()+1)+"月"+now.getDate()+"日　"+WEEKDAYS[now.getDay()];
-    el("dim").style.opacity=(hour>=23||hour<6)?"0.45":"0";
+    updateBackground(hour);
+    el("dim").style.opacity=(hour>=23||hour<6)?"0.28":"0";
     if(lastSuccessAt){
       var age=Math.floor((now.getTime()-lastSuccessAt)/60000);
       el("updated").innerHTML=age<1?"天氣剛更新":"天氣資料約 "+age+" 分鐘前更新";
